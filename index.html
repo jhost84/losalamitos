@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Los Alamitos Interactive Handicapper</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Chosen Palette: Warm Neutrals & Subtle Accents -->
+    <!-- Application Structure Plan: The SPA is designed with a dashboard-first approach. The landing page immediately presents the highest-value, summary-level analysis (Top Bets, Longshots, Fades) in clickable cards, catering to users who want quick, actionable insights. A persistent top navigation bar allows seamless switching between this dashboard and detailed views for each of the 9 races. Each race view utilizes a tabbed interface ('Analysis', 'Pace Scenario', 'Betting Strategy') to logically segment the dense handicapping information, preventing cognitive overload and eliminating long scrolling. This hierarchical structure—from a high-level summary to granular, tabbed details—provides a clear, intuitive user flow that makes the complex report content exceptionally easy to navigate and digest. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Summary Selections (Top Bets, Longshots, Fades) -> Goal: Inform/Summarize -> Viz/Method: Interactive HTML/Tailwind Cards -> Interaction: Click to navigate to the detailed race view -> Justification: Provides a scannable, high-impact entry point to the most critical betting angles on the dashboard.
+        - Report Info: Pace analysis (running styles of horses) -> Goal: Compare/Organize -> Viz/Method: Chart.js Horizontal Bar Chart -> Interaction: Hover for tooltips with horse details -> Justification: Translates complex pace dynamics text into an immediate, easy-to-compare visual format, making the projected race shape instantly understandable.
+        - Report Info: Detailed race-by-race breakdown -> Goal: Inform/Analyze -> Viz/Method: Tabbed content sections (HTML/Tailwind) -> Interaction: Click tabs to switch between full analysis, pace chart, and betting strategy -> Justification: Organizes multifaceted information into digestible chunks, allowing users to focus on one aspect at a time without being overwhelmed.
+        - Report Info: Top Contenders/Betting Strategy -> Goal: Recommend/Guide -> Viz/Method: Structured HTML lists with icons -> Interaction: None needed -> Justification: Clearly presents the final selections and wagering ideas in a clean, easy-to-read format.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            background-color: #f4f1eb; 
+        }
+        .nav-button.active {
+            background-color: #8c7a6b; 
+            color: #ffffff;
+        }
+        .tab-button.active {
+            border-bottom: 2px solid #8c7a6b;
+            color: #8c7a6b;
+        }
+        .card-link {
+            transition: transform 0.2s ease-in-out, box-shadow 0.2s ease-in-out;
+        }
+        .card-link:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+        }
+    </style>
+</head>
+<body class="font-sans">
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-bold text-gray-800">Los Alamitos Handicapper</h1>
+            <p class="text-lg text-gray-600">Sunday, August 3rd, 2025</p>
+        </header>
+
+        <nav class="mb-8">
+            <ul id="raceNavigation" class="flex flex-wrap justify-center items-center gap-2">
+                 <li><button data-race="dashboard" class="nav-button active px-4 py-2 text-sm font-semibold text-gray-700 bg-white rounded-full shadow-sm hover:bg-gray-100">Dashboard</button></li>
+            </ul>
+        </nav>
+
+        <main id="contentArea">
+        </main>
+    </div>
+
+    <script>
+        const raceData = {
+            "dashboard": {
+                "top_bets": [
+                    { "race": 1, "horse": "#3 Bottom Dollar", "reason": "Massive class drop from premier SoCal tracks makes her a standout against this softer competition." },
+                    { "race": 4, "horse": "#4 Good Vibes Only", "reason": "A proven course specialist in sharp form with a favorable pace setup." },
+                    { "race": 9, "horse": "#3 On The Right", "reason": "Classic QH angle: a well-bred filly from a top barn dropping into claiming ranks for the first time." }
+                ],
+                "longshots": [
+                    { "race": 2, "horse": "#3 Queen Of Jazz (5/1)", "reason": "Pace setup is perfect for her stalking style, with a speed duel likely among the favorites." },
+                    { "race": 3, "horse": "#7 Ring General (9/2)", "reason": "Returns off a layoff with sharp works and competitive back-class. Offers value if ready." },
+                    { "race": 7, "horse": "#6 Ab Corona De Rey (9/5)", "reason": "Legitimate excuse in debut (bad start) after being heavily favored. A clean break can lead to a reversal." }
+                ],
+                "fades": [
+                    { "race": 5, "horse": "#1 Cangrejo (7/5)", "reason": "A classic 'money-burner' with a 0-for-12 record who consistently finds ways to lose at a short price." },
+                    { "race": 1, "horse": "#6 C Plum Run (3/1)", "reason": "Significant negative jockey switch to a low-percentage rider makes her unreliable as a favorite." },
+                    { "race": 7, "horse": "#3 Shootem High Cowboy (8/5)", "reason": "Logical but likely to be over-bet. Others have similar upside with built-in excuses and offer better value." }
+                ],
+                 "horizontal_keys": [
+                    { "race": 1, "horse": "#3 Bottom Dollar", "reason": "A reliable 'A' single for the Early Pick 4 due to a pronounced class edge." },
+                    { "race": 4, "horse": "#4 Good Vibes Only & #6 Crypto Craze", "reason": "Use both dominant course specialists to anchor the start of the Pick 6." },
+                    { "race": 8, "horse": "#4 Whistle Stop", "reason": "A rising star in the QH ranks who stands out as a potential single in the Late Pick 4." }
+                ]
+            },
+            "1": {
+                "overview": "Maiden, Fillies & Mares, 1000 Yards, $13,500 Purse. A non-standard 'hook' distance to kick off the card.",
+                "analysis": "The race centers on the massive class drop of #3 Bottom Dollar, who has faced far superior competition at Santa Anita and LRC. Her speed figures, earned against tougher foes, make her a standout. The main danger is the first-time starter #4 Graydar Baby, who shows a series of brilliant morning workouts, including bullet drills from the gate, indicating she possesses serious raw talent. The pace projects to be contested, which could set up perfectly for Bottom Dollar's stalking style. A key negative is the jockey switch on #6 C Plum Run to a low-percentage rider, making her a vulnerable favorite.",
+                "pace": {
+                    "labels": ["#6 C Plum Run", "#7 Jager Angel", "#4 Graydar Baby", "#3 Bottom Dollar"],
+                    "styles": [
+                        { "style": "Early Speed", "value": 9 },
+                        { "style": "Early Speed", "value": 8 },
+                        { "style": "Early Speed", "value": 8 },
+                        { "style": "Stalker", "value": 5 }
+                    ]
+                },
+                "betting": {
+                    "ranking": "3-4-7-6",
+                    "contenders": ["#3 Bottom Dollar (Primary Selection)", "#4 Graydar Baby (Key Threat)"],
+                    "longshot": "#7 Jager Angel (10/1) - A course specialist who could rebound on her preferred surface.",
+                    "fade": "#6 C Plum Run - Unreliable at a short price due to a significant jockey downgrade.",
+                    "wagers": ["Win Bet: #3", "Exacta: 3 / 4,6,7", "Pick 4: Use 3 & 4 as 'A' horses."]
+                }
+            },
+            "2": {
+                "overview": "NW2L Claiming, Fillies & Mares, 4 1/2 Furlongs, $3,500 Claiming. A pure speed test for runners struggling to get their second win.",
+                "analysis": "This race is defined by a likely destructive pace duel. #1 Hellova Louella, #4 Cy's Silkstocking, and #5 Al B Raecin are all confirmed front-runners drawn near each other. This sets the race up perfectly for a stalker. #3 Queen Of Jazz fits that profile perfectly. While she won on the lead last time, she has a history of rating off the pace and is positioned to get a perfect trip, saving ground while the speed collapses. #1 Hellova Louella is a logical favorite due to her class drop and top connections (Farias/Payeras), but the pace pressure makes her vulnerable.",
+                "pace": {
+                    "labels": ["#1 Hellova Louella", "#4 Cy's Silkstocking", "#5 Al B Raecin", "#3 Queen Of Jazz"],
+                    "styles": [
+                        { "style": "Early Speed", "value": 10 },
+                        { "style": "Early Speed", "value": 9 },
+                        { "style": "Early Speed", "value": 9 },
+                        { "style": "Stalker", "value": 6 }
+                    ]
+                },
+                "betting": {
+                    "ranking": "3-1-4-5",
+                    "contenders": ["#3 Queen Of Jazz (Top Value Play)", "#1 Hellova Louella (Logical Favorite)"],
+                    "longshot": "#3 Queen Of Jazz (5/1) - The pace setup makes her the primary value proposition.",
+                    "fade": "#5 Al B Raecin - Appears the most vulnerable of the speed types in a hot duel.",
+                    "wagers": ["Win/Place Bet: #3", "Exacta Box: 1,3,4", "Pick 3: Use 1 & 3 as 'A' horses."]
+                }
+            },
+            "3": {
+                "overview": "NW3L Claiming, 1000 Yards, $6,250 Claiming. A competitive event featuring several sharp, in-form course specialists.",
+                "analysis": "#1 Fly Zapper is the horse to beat. He's in razor-sharp form, having won two of his last three, and possesses high tactical speed from the rail with the meet's leading jockey, Edgar Payeras. He will be a very short price. The main value lies with #7 Ring General, who returns from an eight-month layoff. His workouts are excellent, his back-class fits this level perfectly, and his last race before the break was better than it looks on paper. The layoff will ensure a fair price on a horse with the talent to win if he's ready to fire off the bench.",
+                "pace": {
+                    "labels": ["#1 Fly Zapper", "#3 Thrust", "#6 Splashed In Gold", "#7 Ring General"],
+                    "styles": [
+                        { "style": "Early Speed", "value": 10 },
+                        { "style": "Early Speed", "value": 9 },
+                        { "style": "Presser", "value": 7 },
+                        { "style": "Stalker", "value": 5 }
+                    ]
+                },
+                "betting": {
+                    "ranking": "1-7-3-8",
+                    "contenders": ["#1 Fly Zapper (Most Likely Winner)"],
+                    "longshot": "#7 Ring General (9/2) - The key value play if fit off the layoff.",
+                    "fade": "#6 Splashed In Gold - Seems a cut below the top contenders.",
+                    "wagers": ["Exacta: 1 / 3,7", "Value Win Bet: #7 (at 4-1+)", "Pick 3: Single #1."]
+                }
+            },
+            "4": {
+                "overview": "Claiming, 1000 Yards, $6,250 Claiming. The start of the Pick 6, featuring a showdown between dominant course specialists.",
+                "analysis": "This race boils down to a battle between two titans of this track and distance: #4 Good Vibes Only and #6 Crypto Craze. Both are in peak form, handled by top connections, and possess the tactical speed to handle any pace scenario. Crypto Craze, from the powerful Morfin/Payeras barn, is a model of consistency, having finished first or second in 8 of his last 10 starts. Good Vibes Only has won 4 of his last 7 and actually defeated Crypto Craze in their last meeting. Separating them is tough, making both essential 'A' players in multi-race wagers. #8 Smarty Nose is another consistent performer who loves this track and is a must-use underneath.",
+                "pace": {
+                    "labels": ["#4 Good Vibes Only", "#7 Reconciling Force", "#6 Crypto Craze", "#8 Smarty Nose"],
+                    "styles": [
+                        { "style": "Early Speed", "value": 9 },
+                        { "style": "Early Speed", "value": 8 },
+                        { "style": "Presser", "value": 7 },
+                        { "style": "Stalker", "value": 6 }
+                    ]
+                },
+                "betting": {
+                    "ranking": "4-6-8-1",
+                    "contenders": ["#4 Good Vibes Only", "#6 Crypto Craze"],
+                    "longshot": "#1 Perfecto Amor (3/1) - A consistent board-hitter who could benefit from a pace duel.",
+                    "fade": "#2 Too Much Info - Faces a tough task against these proven course specialists.",
+                    "wagers": ["Exacta Box: 4,6", "Trifecta: 4,6 / 4,6 / 1,8", "Pick 6: Use both 4 & 6."]
+                }
+            },
+            "5": {
+                "overview": "Maiden Claiming, 4 1/2 Furlongs, $3,500 Claiming. A basement-level maiden race where finding the most reliable runner is key.",
+                "analysis": "This race provides a prime opportunity to bet against a vulnerable favorite. #1 Cangrejo will be a very short price due to his speed and the elite Morfin/Payeras connections, but his 0-for-12 lifetime record makes him a textbook 'money-burner' who refuses to win. The better value lies with #2 Lisa's Doctor S. He is in sharp form, was just nailed on the wire in his last start, and offers a much fairer price. The pace scenario does favor Cangrejo, but his history of hanging in the stretch makes him completely untrustworthy. #3 Dontgetfooledagain is also interesting, making a significant class drop from straight maiden races at Santa Anita.",
+                "pace": {
+                    "labels": ["#1 Cangrejo", "#2 Lisa's Doctor S", "#3 Dontgetfooledagain", "#5 Klimt A. P."],
+                    "styles": [
+                        { "style": "Lone Speed", "value": 10 },
+                        { "style": "Presser", "value": 7 },
+                        { "style": "Mid-Pack", "value": 4 },
+                        { "style": "Closer", "value": 2 }
+                    ]
+                },
+                "betting": {
+                    "ranking": "2-3-1-5",
+                    "contenders": ["#2 Lisa's Doctor S (Top Pick)"],
+                    "longshot": "#3 Dontgetfooledagain (3/1) - Could wake up with the massive class drop.",
+                    "fade": "#1 Cangrejo - The designated fade. Most likely horse on the card to lose at short odds.",
+                    "wagers": ["Win Bet: #2", "Exacta Box: 2,3,5", "Pick 3: Use 2 & 3, fade the favorite."]
+                }
+            },
+            "6": {
+                "overview": "Maiden, Fillies & Mares, 1000 Yards, $13,500 Purse. The race is defined by two major class-droppers.",
+                "analysis": "This is a clear-cut case of class prevailing. #1 Tom's Star and #2 Sav's Thirsty Star both exit Maiden Special Weight races at the premier SoCal tracks, and the drop into a $13,500 maiden race at the night meet is a colossal advantage. Their speed figures are simply superior to the rest of this field. The key is picking between them. #2 Sav's Thirsty Star gets a slight nod due to the aggressive jockey switch to the high-percentage Adrian Escobedo, a strong signal of intent from the barn. #1 Tom's Star is the likely pacesetter and main danger. These two should decide the race.",
+                "pace": {
+                    "labels": ["#1 Tom's Star", "#4 Smoove Over", "#2 Sav's Thirsty Star", "#6 It Is Written"],
+                    "styles": [
+                        { "style": "Early Speed", "value": 9 },
+                        { "style": "Presser", "value": 7 },
+                        { "style": "Stalker", "value": 6 },
+                        { "style": "Mid-Pack", "value": 4 }
+                    ]
+                },
+                "betting": {
+                    "ranking": "2-1-6-4",
+                    "contenders": ["#2 Sav's Thirsty Star", "#1 Tom's Star"],
+                    "longshot": "#6 It Is Written (5/1) - A consistent board-hitter who could complete exotics with Payeras up.",
+                    "fade": "The rest of the field appears completely overmatched on class.",
+                    "wagers": ["Win Bet: #2", "Exacta Box: 1,2", "Pick 4: Use both 1 & 2."]
+                }
+            },
+            "7": {
+                "overview": "QH Maiden, 2-Year-Olds, 300 Yards, $8,500 Purse. The first of the Quarter Horse dashes, where the break is everything.",
+                "analysis": "This race is wide open, with several runners eligible to improve off troubled debuts. The likely favorite, #3 Shootem High Cowboy, is logical but may be over-bet. The real value lies with horses who had legitimate excuses first time out. #6 Ab Corona De Rey fits this profile perfectly. He was heavily favored in his debut but was eliminated by a poor start ('lean back/off slow'). He comes from a top QH barn (Jaime Gomez), and a clean break could produce a dramatic form reversal. Similarly, #1 Maximos Toy had a troubled trip ('came in/bp, lug, took up') and can improve immensely with a clean run.",
+                "pace": {
+                    "labels": ["#3 Shootem High Cowboy", "#6 Ab Corona De Rey", "#1 Maximos Toy", "#4 Favorite Jester"],
+                    "styles": [
+                        { "style": "Improving Speed", "value": 8 },
+                        { "style": "Hidden Speed", "value": 7 },
+                        { "style": "Hidden Speed", "value": 7 },
+                        { "style": "Debut Speed", "value": 6 }
+                    ]
+                },
+                "betting": {
+                    "ranking": "6-3-1-4",
+                    "contenders": ["#6 Ab Corona De Rey (Top Value Play)", "#3 Shootem High Cowboy (Logical Favorite)"],
+                    "longshot": "#1 Maximos Toy (7/2) - Also had a troubled debut and could surprise.",
+                    "fade": "#2 Go Kickin Again - Was uncompetitive in his only start.",
+                    "wagers": ["Win Bet: #6", "Exacta Box: 1,3,6"]
+                }
+            },
+            "8": {
+                "overview": "QH NW2L Allowance, 2-Year-Olds, 350 Yards. A high-quality sprint featuring a group of talented recent maiden winners.",
+                "analysis": "This is one of the best races on the card. #4 Whistle Stop appears to have the most upside and looks like a potential star. His maiden win was visually powerful, and his follow-up second against winners was solid despite a slightly troubled start. He comes from a top barn and looks poised for a breakout performance. His main danger is #3 Sunday Rain, a model of consistency who has already proven she can compete at this level. #5 Cd Lady With Class is another sharp maiden winner from a top barn who must be respected.",
+                "pace": {
+                    "labels": ["#4 Whistle Stop", "#2 Academy Guy", "#3 Sunday Rain", "#5 Cd Lady With Class"],
+                    "styles": [
+                        { "style": "Star Potential", "value": 10 },
+                        { "style": "Dominant Maiden", "value": 8 },
+                        { "style": "Consistent Speed", "value": 8 },
+                        { "style": "Sharp Winner", "value": 7 }
+                    ]
+                },
+                "betting": {
+                    "ranking": "4-3-5-1",
+                    "contenders": ["#4 Whistle Stop (Top Selection)"],
+                    "longshot": "#1 Relentless Trick Db (5/1) - A last-out maiden winner who could continue to improve.",
+                    "fade": "#2 Academy Guy - His maiden win was visually impressive but slow on the clock.",
+                    "wagers": ["Win Bet: #4", "Exacta: 4 / 3,5", "Late Pick 4: Single #4."]
+                }
+            },
+            "9": {
+                "overview": "QH Maiden Claiming, 2-Year-Olds, 300 Yards, $10,000 Claiming. The finale, featuring a powerful trainer angle.",
+                "analysis": "This race is all about the potent trainer angle. Scott Willoughby, a top-tier conditioner, sends out two well-bred fillies, #3 On The Right and #4 Singing Along, who are both dropping from maiden special weight races into the claiming ranks for the first time. This is a massive class drop and a sign of extreme confidence. Both have shown ability and are eligible to improve significantly with a clean start. #3 On The Right appears to be the stronger half of the entry based on her last race and is a confident top selection to close out the card.",
+                "pace": {
+                    "labels": ["#3 On The Right", "#4 Singing Along", "#7 Kandee Man", "#5 Plutus"],
+                    "styles": [
+                        { "style": "Class Drop Speed", "value": 9 },
+                        { "style": "Class Drop Speed", "value": 8 },
+                        { "style": "Improving", "value": 6 },
+                        { "style": "Debut Speed", "value": 5 }
+                    ]
+                },
+                "betting": {
+                    "ranking": "3-4-7-5",
+                    "contenders": ["#3 On The Right (Top Pick)"],
+                    "longshot": "#7 Kandee Man (5/1) - Showed enough in his debut to be considered for exotics.",
+                    "fade": "The rest of the field appears outclassed by the powerful Willoughby entry.",
+                    "wagers": ["Win Bet: #3", "Exacta: 3 / 4,7", "Late Double: Single #3."]
+                }
+            }
+        };
+
+        const contentArea = document.getElementById('contentArea');
+        const raceNavigation = document.getElementById('raceNavigation');
+        let activeCharts = [];
+
+        function renderDashboard() {
+            contentArea.innerHTML = '';
+            activeCharts.forEach(chart => chart.destroy());
+            activeCharts = [];
+
+            const data = raceData.dashboard;
+            const dashboardHTML = `
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    ${createCard('🔑 Top Win Bets', data.top_bets, 'bg-green-100', 'text-green-800')}
+                    ${createCard('💣 Live Longshots', data.longshots, 'bg-yellow-100', 'text-yellow-800')}
+                    ${createCard('🚫 Favorites to Fade', data.fades, 'bg-red-100', 'text-red-800')}
+                    ${createCard('🎯 Horizontal Keys', data.horizontal_keys, 'bg-blue-100', 'text-blue-800')}
+                </div>
+            `;
+            contentArea.innerHTML = dashboardHTML;
+        }
+
+        function createCard(title, items, bgColor, textColor) {
+            return `
+                <div class="bg-white p-6 rounded-lg shadow-md">
+                    <h2 class="text-2xl font-bold mb-4 ${textColor}">${title}</h2>
+                    <ul class="space-y-4">
+                        ${items.map(item => `
+                            <li class="card-link cursor-pointer" onclick="navigateToRace(${item.race})">
+                                <div class="p-4 rounded-lg ${bgColor}">
+                                    <p class="font-bold text-lg ${textColor}">Race ${item.race}: ${item.horse}</p>
+                                    <p class="text-sm ${textColor} opacity-90">${item.reason}</p>
+                                </div>
+                            </li>
+                        `).join('')}
+                    </ul>
+                </div>
+            `;
+        }
+
+        function renderRace(raceId) {
+            contentArea.innerHTML = '';
+            activeCharts.forEach(chart => chart.destroy());
+            activeCharts = [];
+
+            const data = raceData[raceId];
+            const raceHTML = `
+                <div class="bg-white p-6 rounded-lg shadow-lg">
+                    <div class="border-b pb-4 mb-4">
+                        <h2 class="text-3xl font-bold text-gray-800">Race ${raceId}</h2>
+                        <p class="text-md text-gray-600">${data.overview}</p>
+                    </div>
+                    
+                    <div class="mb-4 border-b border-gray-200">
+                        <nav class="-mb-px flex space-x-6" aria-label="Tabs">
+                            <button class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300 active" data-tab="analysis">Analysis</button>
+                            <button class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300" data-tab="pace">Pace Scenario</button>
+                            <button class="tab-button whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300" data-tab="betting">Betting Strategy</button>
+                        </nav>
+                    </div>
+
+                    <div id="tabContent">
+                        <!-- Content will be injected here -->
+                    </div>
+                </div>
+            `;
+            contentArea.innerHTML = raceHTML;
+
+            document.querySelectorAll('.tab-button').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    document.querySelectorAll('.tab-button').forEach(btn => btn.classList.remove('active'));
+                    e.target.classList.add('active');
+                    renderTabContent(raceId, e.target.dataset.tab);
+                });
+            });
+
+            renderTabContent(raceId, 'analysis');
+        }
+
+        function renderTabContent(raceId, tabId) {
+            const tabContent = document.getElementById('tabContent');
+            const data = raceData[raceId];
+            let contentHTML = '';
+
+            switch (tabId) {
+                case 'analysis':
+                    contentHTML = `<p class="text-gray-700 leading-relaxed">${data.analysis}</p>`;
+                    tabContent.innerHTML = contentHTML;
+                    break;
+                case 'pace':
+                    contentHTML = `<div class="chart-container" style="position: relative; height:40vh; width:100%; max-width: 800px; margin: auto;"><canvas id="paceChart"></canvas></div>`;
+                    tabContent.innerHTML = contentHTML;
+                    renderPaceChart(data.pace);
+                    break;
+                case 'betting':
+                    contentHTML = `
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-2">Value-Oriented Ranking</h3>
+                                <p class="text-lg text-gray-600 font-mono">${data.betting.ranking}</p>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-2">Top Contenders</h3>
+                                <ul class="list-disc list-inside text-gray-700 space-y-1">${data.betting.contenders.map(c => `<li>${c}</li>`).join('')}</ul>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-2">💣 Live Longshot</h3>
+                                <p class="text-gray-700">${data.betting.longshot}</p>
+                            </div>
+                            <div>
+                                <h3 class="text-xl font-semibold text-gray-800 mb-2">🚫 Fade</h3>
+                                <p class="text-gray-700">${data.betting.fade}</p>
+                            </div>
+                            <div class="md:col-span-2">
+                                <h3 class="text-xl font-semibold text-gray-800 mb-2">Wagering Plan</h3>
+                                <ul class="list-disc list-inside text-gray-700 space-y-1">${data.betting.wagers.map(w => `<li>${w}</li>`).join('')}</ul>
+                            </div>
+                        </div>
+                    `;
+                    tabContent.innerHTML = contentHTML;
+                    break;
+            }
+        }
+
+        function renderPaceChart(paceData) {
+            activeCharts.forEach(chart => chart.destroy());
+            const ctx = document.getElementById('paceChart').getContext('2d');
+            const chart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: paceData.labels,
+                    datasets: [{
+                        label: 'Running Style',
+                        data: paceData.styles.map(s => s.value),
+                        backgroundColor: paceData.styles.map(s => {
+                            if (s.style.includes('Speed')) return 'rgba(239, 68, 68, 0.7)';
+                            if (s.style.includes('Presser') || s.style.includes('Stalker')) return 'rgba(245, 158, 11, 0.7)';
+                            return 'rgba(34, 197, 94, 0.7)';
+                        }),
+                        borderColor: paceData.styles.map(s => {
+                            if (s.style.includes('Speed')) return 'rgba(239, 68, 68, 1)';
+                            if (s.style.includes('Presser') || s.style.includes('Stalker')) return 'rgba(245, 158, 11, 1)';
+                            return 'rgba(34, 197, 94, 1)';
+                        }),
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    indexAxis: 'y',
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    return paceData.styles[context.dataIndex].style;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Early Speed Rating' },
+                            grid: { display: false }
+                        },
+                        y: {
+                            grid: { display: false }
+                        }
+                    }
+                }
+            });
+            activeCharts.push(chart);
+        }
+
+        function navigateToRace(raceId) {
+            document.querySelector(`button[data-race='${raceId}']`).click();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const totalRaces = Object.keys(raceData).length - 1;
+            for (let i = 1; i <= totalRaces; i++) {
+                const li = document.createElement('li');
+                li.innerHTML = `<button data-race="${i}" class="nav-button px-4 py-2 text-sm font-semibold text-gray-700 bg-white rounded-full shadow-sm hover:bg-gray-100">Race ${i}</button>`;
+                raceNavigation.appendChild(li);
+            }
+            
+            document.querySelectorAll('.nav-button').forEach(button => {
+                button.addEventListener('click', (e) => {
+                    document.querySelectorAll('.nav-button').forEach(btn => btn.classList.remove('active'));
+                    e.target.classList.add('active');
+                    const raceId = e.target.dataset.race;
+                    if (raceId === 'dashboard') {
+                        renderDashboard();
+                    } else {
+                        renderRace(raceId);
+                    }
+                });
+            });
+
+            renderDashboard();
+        });
+    </script>
+</body>
+</html>
